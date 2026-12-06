@@ -266,8 +266,13 @@ USERS = {
 }
 
 INSTAGRAM_CREDENTIALS = {
-    'username': '${insta_username}',
-    'password': '${insta_password}'}
+    'username': '',
+    'password': ''
+}
+
+YOUTUBE_CREDENTIALS = {
+    'poToken': ''
+}
 
 BOT_SETINGS={
     'cookies':{

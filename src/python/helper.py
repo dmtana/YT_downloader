@@ -18,8 +18,20 @@ from aiogram.utils.chat_action import ChatActionSender
 from config.config import BOT_SETINGS
 from config.config import TOKEN
 
+'''
+    python3 -m venv .venv &&
+    source .venv/bin/activate && 
+
+    pip install --upgrade pip
+
+'''
+
+
 # TODO 
     # https://subzeroid.github.io/instagrapi/usage-guide/media.html
+
+    # PO Token 
+    # python3 -m pip install -U bgutil-ytdlp-pot-provider
 
 # easter egg
 cat = ['котик', 'кися', 'котейка', 'кот', 'рыжик', 'рыжня', 'котэ', 'кисан', 'кисан кисан', 'кс кс', 'мяу', 'cat', 'pusy']
@@ -323,20 +335,24 @@ async def download_media(URL, is_video=False, cookies_flag=False):
     done = 0
     result = False
     try:
-        file_id, file_name, some_var = await get_json(URL, cookies_flag)
+        file_id, file_name, some_var, error_message = await get_json(URL, cookies_flag)
         if await save_json(file_id, some_var):
             result = True
     except Exception as e:
-        print("[bot][X][CAN'T GET JSON FROM LINK]", e)
+        print("[bot][X][CAN'T GET JSON FROM LINK]\n", e)
         result = False
-        raise Exception("Something wrong with LINK - YT-DLP ERROR") 
+        raise Exception("Something wrong with LINK - YT-DLP ERROR, or anti-bot system. Try again later or use another link. If you think this is a bug, please report it to the developer.") 
         # raise Exception('YT-DLP ERROR')
+    # VIDEO DOWNLOAD    
     if is_video:
         max_size = True
         client = ''
         cookies = await set_cookies(URL, cookies_flag)
         done = 0
         quality = ''
+        extractor_args = ''
+        # if any(yt in URL for yt in  supportedsites.youtube):
+        #             extractor_args = ' --extractor-args "youtube:player_client=mweb"'
         print("[bot][+][START DOWNLOADING VIDEO]")
         while done < 15: # kostyl for facebook reels and tiktok
             try:
@@ -344,8 +360,10 @@ async def download_media(URL, is_video=False, cookies_flag=False):
                     quality = ''
                 # elif SITE_1 in URL:
                 #     quality = '-f w' # worst
-                # elif 'youtube' in URL:
-                #     quality = '-f ba+bv --merge-output-format mp4'
+                elif 'youtube' in URL:
+                    # quality = '-f b'
+                    # quality = '-f ba+bv --merge-output-format mp4'
+                    quality = '-f ba+bv -S "vcodec:h264,res,ext:mp4:m4a" --merge-output-format mp4'
                 elif not max_size:
                     quality = '-f w'
                 else: 
@@ -353,11 +371,14 @@ async def download_media(URL, is_video=False, cookies_flag=False):
                     # quality = '-f ba+bv'
                     #  "-t mp4" USE THIS FOR TEMPORARY FIX 
                 cmd = str(f'yt-dlp {quality} '+
+                        # f'--remote-components ejs:github '+       # THAT IS WORKING NOT SO GOOD FOR VIDEO DOWNLOAD   
+                        # f'ba+bv -S "vcodec:h264,res,ext:mp4:m4a" --merge-output-format mp4'+ # TEST FOR VIDEO
                         f'--max-filesize 50M '+ # for tg limits
                         f'-P "{curren_path}video" '+
                         f'-o "{str_buf_fix(file_id)}.mp4" '+
                         f'{cookies} '+
                         f'{client} '+
+                        f'{extractor_args} '+
                         f'"{URL}"')
                 process = await asyncio.create_subprocess_shell(
                     cmd,
@@ -368,20 +389,28 @@ async def download_media(URL, is_video=False, cookies_flag=False):
                 print(cmd)
                 print(f'[cmd][+][STDOUT]'+'\n'+f'{stdout.decode("utf-8")}'+
                       f'[cmd][!][ERRORS]'+'\n'+f'{stderr.decode("utf-8")}')
-                if '403' in str(stderr) and 'Forbidden' in str(stderr):
-                    client = ' --extractor-args "youtube:player_client=ios"'
-                    done += 1
-                    continue
+                # if '403' in str(stderr) and 'Forbidden' in str(stderr):
+                #     client = ' --extractor-args "youtube:player_client=ios"'
+                #     done += 1
+                #     continue
                 if 'HTTP Error 403:' in str(stdout):
-                    client = ' --extractor-args "youtube:player_client=android"'
-                    done += 1
+                    # client = ' --extractor-args "youtube:player_client=android"' # not working for some reason 
+                    error_message = 'HTTP Error 403: Forbidden\nTry again later (Anti-bot system)'
+                    done += 15
                     continue
-                if 'File is larger than max-filesize' in str(stdout) and max_size:
-                    done += 1
+                # if 'File is larger than max-filesize' in str(stdout) and max_size:
+                #     done += 1
+                #     max_size = False
+                #     print('continue + max_size', max_size)
+                #     continue
+                # elif 'File is larger than max-filesize' in str(stdout) and not max_size:
+                if 'File is larger than max-filesize' in str(stdout) and max_size and 'youtube' in URL:
+                    done += 12
                     max_size = False
-                    print('continue + max_size', max_size)
+                    quality = '-f b'
+                    print('[!] YouTube fix for max-size 50Mb')
                     continue
-                elif 'File is larger than max-filesize' in str(stdout) and not max_size:
+                if 'File is larger than max-filesize' in str(stdout) and not max_size:
                     done += 13
                     print('second elif + max_size', max_size)
                     error_message = str(f'<pre>File is larger than 50 Mb\n'+
@@ -427,16 +456,21 @@ async def download_media(URL, is_video=False, cookies_flag=False):
             done += 1 
         result = True    
         print("[bot][+][DOWNLOAD VIDEO COMPLETE]") 
+    # AUDIO DOWNLOAD    
     else:
         cookies = await set_cookies(URL, cookies_flag)
         done = 0
         # quality = '-f ba '
         quality = ''
         client = ''   
+        extractor_args = ''
+        # if any(yt in URL for yt in  supportedsites.youtube):
+        #     extractor_args = ' --extractor-args "youtube:player_client=mweb"'
         print("[bot][+][DOWNLOADING AUDIO]")
         while done < 4:
             try:
                 cmd = str(f'yt-dlp {quality}'+
+                        # f'--remote-components ejs:github '+
                         f'-o "{str_buf_fix(file_name)}" '+
                         f'--max-filesize 50.0M '+ # KOSTYL tg size 
                         f'-x --audio-quality 0 '+
@@ -444,6 +478,7 @@ async def download_media(URL, is_video=False, cookies_flag=False):
                         f'-P {curren_path}media_from_yt '+ # path
                         f'{cookies} '+ # bugfix for youtube antibot system
                         f'{client} '+ # bugfix fot youtube antibot system
+                        f'{extractor_args} '+
                         f'"{URL}"')  # link
                 # os.system(cmd)  
                 print(cmd)
@@ -455,6 +490,11 @@ async def download_media(URL, is_video=False, cookies_flag=False):
                 stdout, stderr = await process.communicate()
                 print(f'[cmd][+][STDOUT]'+'\n'+f'{stdout.decode("utf-8")}'+
                       f'[cmd][!][ERRORS]'+'\n'+f'{stderr.decode("utf-8")}')
+                if 'HTTP Error 403:' in str(stdout):
+                    # client = ' --extractor-args "youtube:player_client=android"' # not working for some reason 
+                    error_message = 'HTTP Error 403: Forbidden\nTry again later (Anti-bot system)'
+                    done += 15
+                    continue
                 if 'File is larger than max-filesize' in str(stdout):
                     error_message = str(f'<pre>File is larger than 50 Mb\n'+
                     'Боты в настоящее время могут отправлять файлы любого типа размером до 50 МБ, '+
@@ -470,14 +510,14 @@ async def download_media(URL, is_video=False, cookies_flag=False):
                 #     cookies = f'--cookies "{curren_path}config/www.youtube.com_cookies.txt"' # Cookies file
                 #     done += 1
                 #     continue
-                if '403' in str(stderr) and 'Forbidden' in str(stderr):
-                    client = ' --extractor-args "youtube:player_client=ios"'
-                    done += 1
-                    continue
-                if 'HTTP Error 403:' in str(stdout):
-                    client = ' --extractor-args "youtube:player_client=android"'
-                    done += 1
-                    continue
+                # if '403' in str(stderr) and 'Forbidden' in str(stderr):
+                #     client = ' --extractor-args "youtube:player_client=ios"'
+                #     done += 1
+                #     continue
+                # if 'HTTP Error 403:' in str(stdout):
+                #     client = ' --extractor-args "youtube:player_client=android"'
+                #     done += 1
+                #     continue
                 # if 'login required' in str(stderr):
                 #     cookies = f'--cookies "{curren_path}config/www.instagram.com_cookies.txt"' # Cookies file  
                 #     done += 1
@@ -564,6 +604,7 @@ async def set_cookies(URL, cookies=False):
     
 async def get_json(URL, cookies_flag=False):
     cookies = await set_cookies(URL, cookies_flag)
+    error_message = ''
     done = 0
     while done < 2:
         cmd = str(f'yt-dlp -J {cookies} "{URL}"')
@@ -574,6 +615,15 @@ async def get_json(URL, cookies_flag=False):
         )
         stdout, stderr = await process.communicate()
         print(cmd)
+        if 'Sign in to confirm you’re not a bot' in str(stderr) or 'Sign in to confirm you’re not a bot' in str(stderr):
+            error_message = 'Sign in to confirm you’re not a bot\nTry again later (Anti-bot system)'
+            done += 15
+            continue  
+        if 'HTTP Error 403:' in str(stdout):
+            # client = ' --extractor-args "youtube:player_client=android"' # not working for some reason 
+            error_message = 'HTTP Error 403: Forbidden\nTry again later (Anti-bot system)'
+            done += 15
+            continue  
         # if 'Sign in to confirm' in str(stderr) and 'youtube' in str(stderr):
         #     cookies = f'--cookies "{curren_path}config/www.youtube.com_cookies.txt"' # Cookies file
         #     done += 1
@@ -592,14 +642,14 @@ async def get_json(URL, cookies_flag=False):
             id = ansver['id']
             title = ansver['title']
             done += 1
-            return id, title, ansver
+            return id, title, ansver, error_message
         except Exception as e: 
             cookies = ''
             if done == 0:
                 done += 1
                 continue
             else:
-                raise Exception(f"[X][WRONG LINK, CAN'T GET JSON FROM LINK][get_json()] + {e}") 
+                raise Exception(f"[X][WRONG LINK, CAN'T GET JSON FROM LINK][get_json()] + {e} {error_message}") 
 
 
 async def show_cat(message: Message, bot: Bot):
