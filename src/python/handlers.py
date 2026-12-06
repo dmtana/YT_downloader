@@ -119,6 +119,8 @@ async def document_handler(message: Message, bot: Bot):
 
         await message.answer(f"File '{filename}' saved!")
 
+        print(f"[+][FILE][{message.from_user.full_name}][{message.from_user.id}] uploaded file '{filename}'")
+
         # await message.answer_document(FSInputFile(file_path))
 
 

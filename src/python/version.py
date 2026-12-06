@@ -1,9 +1,17 @@
-VERSION = '2026.05.18'
+VERSION = '2026.12.06'
 description = '''<i>
 - *** YouTube is temporary not working on currenct config ***
 - upd libs
 - minor improvements and bugfixes
 </i>'''
+
+
+# VERSION = '2026.05.18'
+# description = '''<i>
+# - *** YouTube is temporary not working on currenct config ***
+# - upd libs
+# - minor improvements and bugfixes
+# </i>'''
 
 
 # VERSION = '2026.03.23'
